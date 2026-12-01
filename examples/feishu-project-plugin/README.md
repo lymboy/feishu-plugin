@@ -136,9 +136,9 @@ curl http://127.0.0.1:8080/api/health
 
 ## C. 将React代码放入CLI生成工程
 
-### C1. 为什么不能直接运行本目录
+### C1. 区分本机预览和飞书构成工程
 
-`plugin-client/package.json`记录依赖参考，但本目录没有CLI生成的完整启动入口、打包配置和插件元数据。平台初始化命令会针对你的Plugin ID和构成ResourceId生成这些文件。因此：
+`plugin-client` 支持 `npm ci` 后用 `npm run dev` 打开两个纯前端练习。要访问下面的贡献度预览构成和带持久化的团队面板，仍需用开放平台初始化绑定实际 Plugin ID 和 ResourceId 的工程。[前端练习和构成接入](../../docs/frontend/README.md)
 
 - 不要在本`plugin-client`目录执行`lpm start`。
 - 不要把`plugin.config.example.json`当成可以直接发布的配置。

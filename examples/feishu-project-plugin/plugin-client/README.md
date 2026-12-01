@@ -1,8 +1,8 @@
 # 把React构成接入飞书项目
 
-这里放的是插件页面中的一个React功能示例，不是完整的前端项目。新人最容易卡在这一点：打开本目录会看到`package.json`，但这里没有CLI生成的启动入口和构建配置，所以不能把它当作普通React项目直接运行。正确做法是先到飞书项目开放平台创建插件和构成，让平台给出初始化命令，再把本目录的两个源码文件放进CLI生成的工程。
+本目录包含 Vite 本机预览与飞书项目构成源码。在本目录运行 `npm ci` 和 `npm run dev`，浏览器打开 `http://127.0.0.1:5173/` 就能玩验收清单、工时估算。两个示例各有独立的构成入口、设计文档和实际截图。[前端构成实操](../../../docs/frontend/README.md)
 
-本目录包含两种详情构成。下文走 React 的 `ContributionPanel` 预览；要登记真实数据库工时、审批和统计，请用 `TeamPanel/index.ts`，复制共享 UI 并部署 `team-pilot`。完整命令在[租户试点手册](../../../docs/租户试点与发布验收.md)。无需飞书账号的运行方式在[本机练习](../../../docs/从需求到上线的完整练习.md)。
+需要安装到飞书项目时，在开放平台创建构成，用生成的 Lark Project CLI 工程进行 `lpm start` 和 `lpm release`。下文讲带 Spring Boot 请求的 `ContributionPanel`。登记、审批和统计使用 `TeamPanel/index.ts` 及 `team-pilot`，命令见[租户试点手册](../../../docs/租户试点与发布验收.md)，本机版在[工作流练习](../../../docs/从需求到上线的完整练习.md)。
 
 ## 先弄清本目录会做什么
 
@@ -35,7 +35,7 @@ sequenceDiagram
 |---|---|---|
 | `src/ContributionPanel/index.tsx` | 构成入口和预览面板UI；读取当前工作项上下文 | 改页面字段、按钮、展示内容或真实业务请求时 |
 | `src/api.ts` | 配置服务端域名；执行登录、保存会话token并自动加请求头 | 部署域名变化、认证方式调整或请求公共处理变化时 |
-| `package.json` | 声明官方模板使用的React、JSSDK、Semi UI和Axios依赖 | 只有官方模板/CLI升级并要求调整依赖时 |
+| `package.json` | 本地 Vite/TypeScript 命令，以及构成源码依赖 | 升级预览工程或构成依赖时 |
 | `plugin.config.example.json` | 展示平台配置文件大致形状 | 只用于对照；真实配置用开放平台CLI生成 |
 
 ### `ContributionPanel/index.tsx`做什么

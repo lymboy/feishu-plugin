@@ -6,6 +6,14 @@
     {
       "id": "REPLACE_WITH_PLATFORM_RESOURCE_ID",
       "entry": "./src/ContributionPanel/index.tsx"
+    },
+    {
+      "id": "REPLACE_WITH_CHECKLIST_RESOURCE_ID",
+      "entry": "./src/frontend-demos/checklist/index.tsx"
+    },
+    {
+      "id": "REPLACE_WITH_ESTIMATOR_RESOURCE_ID",
+      "entry": "./src/frontend-demos/estimator/index.tsx"
     }
   ]
 }

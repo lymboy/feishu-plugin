@@ -14,6 +14,18 @@ java -jar target/feishu-project-plugin-0.1.0.jar --spring.profiles.active=team-l
 
 打开 `http://127.0.0.1:8080/lab`，以填报人登记 90 分钟并提交，再切换审核人批准。干净数据库中会得到 **1 条、90 分钟、1.15 分**。数据库文件在 `data/team-lab.mv.db`。详见[从需求到上线的完整练习](docs/从需求到上线的完整练习.md)。
 
+## 先试两个交互前端页面
+
+在仓库根目录执行以下命令，打开 `http://127.0.0.1:5173/`。
+
+```bash
+cd examples/feishu-project-plugin/plugin-client
+npm ci
+npm run dev
+```
+
+可独立体验[需求验收清单](docs/frontend/验收清单设计.md)和[排期工时估算器](docs/frontend/工时估算器设计.md)。两者均有独立的飞书项目网页构成入口。[前端接入和发版](docs/frontend/README.md)
+
 ## 第一次使用
 
 1. 打开[关键术语与第一次操作](docs/00-关键术语与第一次操作.md)，先认识插件、构成、ResourceId和工作项。
