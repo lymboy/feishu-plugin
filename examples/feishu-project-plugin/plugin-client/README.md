@@ -163,3 +163,17 @@ ContributionPanel/index.tsx
 ```
 
 以上是当前仓库代码的实际行为。如果你要把预览面板改成登记工时或审批，先在服务端实现正确的持久化和业务规则，再添加客户端界面；只加按钮不会自动产生可用的工时账本或审批系统。
+
+## 面板UI怎么改
+
+UI组件都在`src/ContributionPanel/index.tsx`的`return (...)`中：
+
+1. `<Typography.Title>`是面板标题。改文字不会改变平台构成名称；平台名称仍在开放平台构成设置里改。
+2. 三个`<InputNumber>`分别收集完成事项数、已验收工时和质量分。`min={0}`禁止界面输入负数；后端DTO仍需验证，不能只依赖前端限制。
+3. `<Button>`点击时调用`preview()`。`loading={busy}`显示请求中状态，防止用户误以为没有响应。
+4. `<Typography.Text>{result}</Typography.Text>`显示服务端响应。
+5. `context.workItemId`只用于显示当前工作项编号。若要让服务端读写该工作项，需要把必要标识随请求发送，并由服务端验证它确实属于当前用户有权操作的空间。
+
+若新增输入框，需要同步改三处：React state、请求JSON、Spring DTO/业务校验。只改前端不会让后端自动识别新字段。
+
+完整的每步启动、平台UI配置和验收结果请以[示例项目操作手册](../README.md)为主。该文件解释客户端源码；端到端流程由上级README统一说明。

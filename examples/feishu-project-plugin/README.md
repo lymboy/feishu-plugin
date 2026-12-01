@@ -1,70 +1,51 @@
-# 飞书项目插件示例：从本机启动到测试空间联调
+# 示例项目操作手册：先跑服务，再接入飞书项目
 
-这份 README 是给第一次接触飞书项目插件的人看的。请按顺序操作，不要先跳到“发布”。这里的代码包含一个 Spring Boot 服务端和一个 React 构成示例，但**它还不是一个已经能直接导入、安装并发布的完整插件压缩包**：每个插件的 Plugin ID、构成 ResourceId 和客户端工程配置都由飞书项目开放平台生成，必须先在你的测试租户中创建，再由 Lark Project CLI 初始化客户端工程。
+这份手册只围绕仓库里的代码讲操作。按顺序做，不要先跳去发布。第一次建议只完成“后端启动”和“页面显示”；真实写入会修改工作项，必须留到测试空间验证。
 
-先看你希望做到哪一步：
+## 你最终会得到什么
 
-| 你要做的事 | 从哪里开始 | 能否只靠本地代码完成 |
-|---|---|---|
-| 只确认 Java 服务能启动 | 第1部分和第2部分 | 可以，不需要飞书凭证 |
-| 看懂贡献度、工时、审批请求长什么样 | 第3部分 | 可读接口代码；接口需要登录会话 |
-| 真正更新测试空间里的工作项描述 | 第4部分 | 需要租户凭证、授权和测试事项 |
-| 在飞书项目页面显示 React 构成 | 第5部分 | 需要开放平台插件、构成和 CLI 初始化工程 |
-| 上传并发布插件 | 第6部分 | 需要平台后台操作、发布权限和管理员安装 |
+本示例由三个部分组成：
 
-推荐新手第一次只做“后端启动 + 健康检查”。确认本机环境没有问题后，再建测试插件和测试空间。这样出错时能分辨是 Java 工程问题、CLI 客户端问题，还是租户权限问题。
+| 部分 | 本仓库位置 | 做什么 | 运行位置 |
+|---|---|---|---|
+| Java服务端 | `src/main/java` | 登录兑换、验证会话、调用OpenAPI、返回预览结果 | 本机或你部署的服务器 |
+| React构成源码 | `plugin-client/src` | 显示贡献度预览面板、读取工作项上下文、请求Java服务 | 飞书项目插件页面 |
+| 飞书项目平台配置 | 不在仓库中 | 创建插件、权限、构成、ResourceId、发布版本、空间布局 | 飞书项目开放平台/空间设置 |
 
-## 1. 先弄清目录里有什么
+本项目目前能真实调用飞书项目SDK的部分是：
 
-```text
-examples/feishu-project-plugin/
-├── README.md                         # 当前这份端到端说明
-├── pom.xml                           # Maven依赖，包含Spring Boot和飞书项目Java SDK
-├── src/main/java/...                 # Spring Boot后端代码
-│   ├── FeishuProjectPluginApplication.java
-│   ├── auth/                         # 登录会话缓存和请求认证拦截器
-│   ├── config/                       # 环境配置、CORS和路由拦截器
-│   ├── controller/                   # HTTP接口入口
-│   ├── dto/                          # 请求数据结构与参数校验
-│   └── service/FeishuProjectApi.java # 官方Java SDK调用
-├── src/main/resources/application.yml # 通过环境变量读取配置
-└── plugin-client/                    # 放入Lark Project CLI工程的React构成示例
-    ├── README.md                     # 客户端文件如何接入CLI工程
-    ├── package.json                  # 官方模板依赖参考
-    ├── plugin.config.example.json    # 配置格式示意，不可直接当成真实插件配置
-    └── src/
-        ├── api.ts                    # 登录并携带本服务端会话token
-        └── ContributionPanel/        # 贡献度预览构成
-```
+1. 接收客户端auth code，兑换当前用户的UserPluginToken。
+2. 用该用户身份调用OpenAPI更新工作项描述。
 
-### 1.1 后端、前端和平台配置分别是什么
+贡献度、工时、审批接口目前只做预览，不读取/保存真实业务数据。React前端需由Lark Project CLI在你的插件后台初始化完整工程后再接入，本仓库的`plugin-client`不是可独立运行的Vite/CRA项目。
 
-**后端**是这里的 Maven/Spring Boot 工程，运行在 Java 进程中。它可以保管 Plugin Secret、使用 Java SDK 调用 OpenAPI，也可以在未来增加数据库和业务规则。
+### 名词先对齐
 
-**前端构成**是 `plugin-client` 目录里的 React 示例。它运行在飞书项目打开的页面里，通过 JSSDK 读取当前工作项上下文，再请求你的后端。它不能保管 Plugin Secret。
+- **插件**：开放平台管理和发布的扩展。
+- **构成**：插件在某个位置出现的功能，例如工作项详情里的表单页控件。
+- **ResourceId**：平台将构成和客户端入口对应起来的资源标识。后台与`plugin.config.json`必须一致。
+- **空间**：管理工作项、成员、权限和布局的范围。首次联调使用测试空间。
+- **Plugin ID/Secret**：插件服务端身份。Secret不能放浏览器。
+- **auth code/UserPluginToken**：auth code由页面JSSDK获取；服务端把它兑换成用户级平台凭证。
+- **后端域名**：React页面请求Spring Boot API的地址。
+- **事件回调地址**：只有订阅拦截/监听事件时，飞书项目服务器主动调用你的接口才需要。它不是普通后端API地址的别名。
 
-**平台配置**保存在飞书项目开放平台，不在本仓库中。平台会生成 Plugin ID、构成 ResourceId、权限范围以及 CLI 客户端工程所需的配置。示例配置文件里的 `REPLACE_...` 都是提示文字，复制后不会自动变成可用凭证。
+需要按页面逐步创建插件、构成和ResourceId时，先读[关键术语与第一次操作](../../docs/00-关键术语与第一次操作.md)。
 
-因此，完整插件是三部分一起工作：飞书项目平台配置、客户端构成、服务端应用。只运行 Spring Boot 不会在飞书项目页面里自动出现插件；只构建 React 页面也不会获得 OpenAPI 权限。
+## A. 只启动Java服务：不需要飞书凭证
 
-## 2. 本地启动后端：先验证不依赖租户的一段
+### A1. 确认环境
 
-### 2.1 安装条件
-
-- JDK 17或更高版本。当前 `pom.xml` 明确以Java 17编译。
-- Maven 3.8或更高版本。
-- 能连接 Maven Central 和飞书项目 Java SDK 制品仓库。
-
-在终端运行：
+需要JDK 17+和Maven 3.8+：
 
 ```bash
 java -version
 mvn -version
 ```
 
-输出中的 Java 主版本应为17或更高，Maven 能显示版本号。若命令不存在，先安装对应工具并重新打开终端。
+Java显示17或更高、Maven显示版本号后继续。如果命令找不到，先安装JDK/Maven并重新打开终端。
 
-### 2.2 构建并运行
+### A2. 构建并运行
 
 在仓库根目录执行：
 
@@ -74,138 +55,175 @@ mvn -DskipTests package
 java -jar target/feishu-project-plugin-0.1.0.jar
 ```
 
-第一次 Maven 构建会下载 Spring Boot 与飞书项目 SDK 依赖，需要网络访问 Maven 仓库。成功时应看到类似 `BUILD SUCCESS`，随后日志出现 Tomcat 在8080端口启动。此时服务正在前台运行，保持这个终端不要关闭。
+第一次构建会从Maven仓库下载依赖，需要网络。看到`BUILD SUCCESS`后，Java进程会监听本机8080端口；终端保持运行。
 
-另开一个终端检查健康接口：
+另开一个终端验证：
 
 ```bash
 curl http://127.0.0.1:8080/api/health
 ```
 
-预期返回：
+预期响应：
 
 ```json
 {"service":"feishu-project-plugin","status":"ok"}
 ```
 
-这一步只证明 Spring Boot 进程能启动并响应 HTTP 请求。它没有登录飞书项目，也没有读取或写入任何工作项。终止服务可在运行窗口按 `Ctrl+C`。
+看到这段JSON表示Spring Boot启动成功。它**不表示**插件登录、OpenAPI权限、React构成或平台发布已经成功。结束服务在运行窗口按`Ctrl+C`。
 
-### 2.3 Maven命令各自做什么
+### A3. 本地调试的两个进程
 
-- `mvn -DskipTests package`：编译代码并打包可执行 Spring Boot JAR；本示例没有新增自动化测试，命令参数也明确跳过测试。
-- `mvn spring-boot:run`：直接由 Maven 启动服务，适合开发时看日志和改代码。
-- `java -jar target/feishu-project-plugin-0.1.0.jar`：从打包产物启动，与部署时方式相近。
+| 进程 | 启动命令 | 提供什么 |
+|---|---|---|
+| Java后端 | `mvn spring-boot:run`或`java -jar ...` | `/api/**` HTTP接口，默认8080端口 |
+| 插件客户端 | 在CLI生成工程根目录运行`lpm start` | React构成的本地调试资源 |
 
-如果 Maven 报飞书 SDK 下载失败，先检查网络、公司代理和 Maven settings 是否配置官方制品仓库；不要随便把依赖版本改成网上旧教程里的版本。
+只运行`lpm start`，Java API可能没启动；只运行Java，飞书项目页面也不会自动出现React构成。联调时两个进程都要运行。
 
-## 3. 后端提供哪些接口
+## B. 先创建平台插件和UI构成
 
-所有路径都以服务地址为基准。例如本机是 `http://127.0.0.1:8080`，部署后应替换为你们自己的 HTTPS 域名。
+在继续接前端前，先从[关键术语与第一次操作](../../docs/00-关键术语与第一次操作.md)完成平台操作：
 
-| 方法 | 路径 | 用途 | 目前会不会改飞书项目数据 |
+1. 在飞书项目工作台进入“开放平台”，新建测试插件。
+2. 记录Plugin ID；安全保存Plugin Secret。
+3. 将测试空间加入权限数据范围。只申请当前功能要用的接口权限。
+4. 在“插件功能”里添加“表单页控件”构成，选择工作项类型和网页端。
+5. 记录ResourceId。
+6. 在测试空间进入“空间配置”→“工作项配置”→选工作项类型→“页面布局”，把构成拖入详情页并保存。
+7. 后续打开该类型的测试工作项详情，应能看到构成入口。
+
+### 平台里每个配置项怎么填
+
+| 配置项 | 这次示例怎么填 | 填错后会怎样 |
+|---|---|---|
+| 名称 | `贡献度预览` | 用户不清楚该构成作用 |
+| 描述 | 写清“输入演示数据，计算未保存的预览分数” | 用户可能误以为是真实绩效结果 |
+| 工作项类型 | 先选一个测试类型，例如需求 | 当前页面类型不匹配时构成不显示 |
+| 适用端 | 网页端 | 移动端不会自动复用网页代码 |
+| ResourceId | 用平台配置值，例如`contribution_preview_web` | 与CLI配置不一致时资源无法加载 |
+| 数据范围 | 测试空间 | 未授权空间调用OpenAPI会失败 |
+
+如果后台不允许自定义ResourceId，以后台生成的值为准。务必从页面复制，不要自行猜。
+
+## C. 将React代码放入CLI生成工程
+
+### C1. 为什么不能直接运行本目录
+
+`plugin-client/package.json`记录依赖参考，但本目录没有CLI生成的完整启动入口、打包配置和插件元数据。平台初始化命令会针对你的Plugin ID和构成ResourceId生成这些文件。因此：
+
+- 不要在本`plugin-client`目录执行`lpm start`。
+- 不要把`plugin.config.example.json`当成可以直接发布的配置。
+- 先在开放平台构成页复制该插件专属的初始化命令。
+
+### C2. 创建CLI工程并接入源码
+
+1. 安装Node.js，并按飞书项目官方“环境准备”页安装CLI：
+
+   ```bash
+   npm i -g @lark-project/cli
+   lpm --version
+   ```
+
+2. 在开放平台的构成页面复制“初始化客户端工程”命令。
+3. 在一个新的空目录粘贴运行命令，按提示输入项目名。
+4. 进入CLI生成的目录，运行该模板要求的依赖安装命令。
+5. 将本仓库的`plugin-client/src/api.ts`复制到生成工程的`src/api.ts`。
+6. 将本仓库的`plugin-client/src/ContributionPanel/index.tsx`复制到生成工程的`src/ContributionPanel/index.tsx`。
+7. 打开CLI生成的`plugin.config.json`，检查`resources`中：
+   - `id`与平台构成页的ResourceId完全相同；
+   - `entry`指向`./src/ContributionPanel/index.tsx`；
+   - 插件ID/域名配置来自平台生成内容。
+8. 修改生成工程中的`src/api.ts`，把`BACKEND_ORIGIN`从占位值换成你的HTTPS服务域名。
+9. 在开放平台打开插件详情，开启“本地调试”。
+10. 回到CLI生成工程根目录运行`lpm start`。
+11. 终端显示编译成功后，去测试空间打开已配置布局的工作项详情。
+
+CLI初始化命令与版本会变化，所以本手册不提供一条硬编码命令。平台针对当前插件复制出来的命令才会绑定正确资源。
+
+### C3. 页面应该长什么样
+
+加载成功时，详情页出现“贡献度预览”标题、当前工作项编号、三个数字输入框和“计算预览”按钮。点击按钮后，首次会先请求登录接口，再请求分数预览；结果文字明确标注“尚未保存”。
+
+若只看到空白：先看CLI终端编译错误，再看浏览器Console/Network，最后核对ResourceId、entry、工作项类型、适用端和页面布局。不要先去改Java代码，因为静态构成没加载时请求还没有到Java服务。
+
+## D. 什么时候要配置服务器和域名
+
+| 需求 | 是否要Spring Boot | 是否要后端域名 | 是否要事件回调 |
 |---|---|---|---|
-| GET | `/api/health` | 健康检查 | 不会 |
-| POST | `/api/auth/login` | 用JSSDK auth code向飞书项目换取用户插件凭证，后端返回自己的短期会话token | 会调用凭证接口，不修改工作项 |
-| POST | `/api/work-items/description` | 更新指定工作项的描述字段 | 会，真实OpenAPI写入 |
-| POST | `/api/contributions/preview` | 按示例公式计算分数 | 不会，只返回预览 |
-| POST | `/api/worklogs/preview` | 回显工时登记数据 | 不会，不保存工时 |
-| POST | `/api/approvals/preview` | 回显审批动作和候选审批人 | 不会，不创建审批 |
+| 静态说明和纯前端交互 | 否 | 否 | 否 |
+| 读取JSSDK能直接提供的页面上下文 | 不一定 | 否 | 否 |
+| 使用Java SDK/OpenAPI | 是 | 是，前端需要访问服务端 | 否 |
+| 保存工时/审批或外部系统密钥 | 是 | 是 | 否，除非订阅事件 |
+| 用户创建/修改事项时让平台主动通知你 | 是 | 是 | 是 |
+| 在用户操作提交前同步判断是否拦截 | 是 | 是 | 是，且回调延迟要求严格 |
 
-除了健康检查和登录接口，其余 `/api/**` 请求都需要先登录。请求头名称是 `DEMO-PLUGIN-TOKEN`，值是 `/api/auth/login` 返回的opaque token。此 token 是本示例服务端创建的会话句柄，不是 Plugin Secret，也不是飞书项目 SDK 的访问 token。
+本项目的登录和业务API由浏览器主动请求Spring Boot，所以需要后端域名；它当前**没有**实现拦截事件回调。普通OpenAPI请求不需要回调地址。域名和事件的配置步骤见[服务器、域名、CORS和事件回调](../../docs/服务器域名与事件回调配置.md)。
 
-### 3.1 贡献度预览接口
+### D1. 设置本机后端配置
 
-请求：
+本机Java服务默认监听8080。Linux/macOS示例：
+
+```bash
+cd examples/feishu-project-plugin
+export FEISHU_PROJECT_PLUGIN_ID='测试插件的Plugin ID'
+export FEISHU_PROJECT_PLUGIN_SECRET='测试插件的Plugin Secret'
+export FEISHU_PROJECT_ALLOWED_ORIGINS='https://project.feishu.cn'
+mvn spring-boot:run
+```
+
+Windows PowerShell示例：
+
+```powershell
+$env:FEISHU_PROJECT_PLUGIN_ID = '测试插件的Plugin ID'
+$env:FEISHU_PROJECT_PLUGIN_SECRET = '测试插件的Plugin Secret'
+$env:FEISHU_PROJECT_ALLOWED_ORIGINS = 'https://project.feishu.cn'
+mvn spring-boot:run
+```
+
+以上Origin只是示例。以浏览器实际请求头`Origin`为准。若有多个来源，用逗号分隔。Plugin Secret只进后端进程环境，不要放React项目。
+
+### D2. 域名什么时候从localhost换成HTTPS
+
+本地健康检查可以用`http://127.0.0.1:8080`。飞书项目里的浏览器插件要能访问后端：本机开发需按平台/浏览器当前网络访问规则授权；共享测试和生产应部署到公网或企业网络可达的HTTPS域名，配置DNS、TLS证书、网关443到应用8080转发，并设置CORS Origin。
+
+正式域名部署后，把客户端的：
+
+```ts
+const BACKEND_ORIGIN = 'https://YOUR_PLUGIN_BACKEND_HOST';
+```
+
+改为真实Origin，例如`https://plugin-api.example.com`。不要在后端Origin末尾加`/api`。
+
+## E. 接口怎么调用
+
+### E1. 登录
+
+客户端通过JSSDK取得auth code，并发送：
 
 ```http
-POST /api/contributions/preview
-DEMO-PLUGIN-TOKEN: <登录接口返回的token>
+POST /api/auth/login
 Content-Type: application/json
 ```
 
 ```json
-{
-  "completedItems": 4,
-  "acceptedHours": 18,
-  "qualityScore": 5
-}
+{"code":"JSSDK返回的短时授权码"}
 ```
 
-演示公式为：完成事项数×1.0 + 已验收工时×0.1 + 质量分×0.2。它只是用来示范“把计算放在服务端”的代码结构。数据不是从飞书项目读取的，结果也没有保存，不能拿它当绩效结果。
+成功响应包括本服务生成的opaque token。浏览器后续业务请求带：
 
-### 3.2 工时预览接口
-
-请求示例：
-
-```json
-{
-  "workItemId": "wi_demo_01",
-  "userId": "u_demo_01",
-  "hours": 2.5,
-  "workDate": "2026-12-01",
-  "note": "完成接口联调"
-}
+```http
+DEMO-PLUGIN-TOKEN: <登录响应中的token>
 ```
 
-目前后端验证正数时长并把内容回显为 `PREVIEW_ONLY`。它没有数据库，重启服务后不会留下记录。正式工时功能要从登录会话取得记录人身份，不能信任请求 JSON 中的 `userId`；还要定义时长粒度、修改/撤销、审批、时区、幂等和审计规则。
+真正的UserPluginToken留在Spring服务端内存里。服务重启会清空会话；此实现仅供单实例测试。
 
-### 3.3 审批预览接口
+### E2. 更新工作项描述（会真实写入平台）
 
-请求示例：
-
-```json
-{
-  "workItemId": "wi_demo_01",
-  "requesterId": "u_demo_01",
-  "action": "CHANGE_PRIORITY",
-  "approverIds": ["u_lead_01"],
-  "reason": "需要纳入当前迭代"
-}
-```
-
-当前只回显路由信息，不创建审批实例、不调用飞书项目流程，也不持久化。若审批只是工作项状态变化，先检查空间里的原生工作流；若要做制度审批，需额外设计状态机、数据库、审批人规则、审计和回调处理。
-
-## 4. 配置凭证并联调真实工作项更新
-
-真实 OpenAPI 调用会读取或修改租户数据。第一次联调只能使用测试空间和专门测试事项。
-
-### 4.1 在飞书项目开放平台准备插件
-
-1. 登录飞书项目工作台，进入开放平台。
-2. 新建插件，记录 Plugin ID，并由服务端负责人安全保存 Plugin Secret。
-3. 将测试空间加入调试数据范围。
-4. 在权限管理中申请用户登录凭证以及更新工作项所需权限。权限名称以你当前租户后台为准。
-5. 添加插件构成，选择工作项详情表单控件，设置适用的工作项类型和端。
-6. 记录平台给该构成生成的 ResourceId。
-7. 在测试空间的工作项布局里添加这个构成，稍后才能从详情页打开它。
-
-### 4.2 本机设置服务端环境变量
-
-将下面的示例值替换成测试插件自己的值：
-
-```bash
-export FEISHU_PROJECT_PLUGIN_ID='测试插件的Plugin ID'
-export FEISHU_PROJECT_PLUGIN_SECRET='测试插件的Plugin Secret'
-export FEISHU_PROJECT_ALLOWED_ORIGINS='https://project.feishu.cn'
-```
-
-然后从同一个终端重新启动 Spring Boot。不要把真实值粘贴进 Java 源码、Git、客户端配置、截图或问题日志。这里的 Origin 示例需要根据插件页面浏览器实际 Origin 核实，不能默认所有租户和调试模式都相同。
-
-### 4.3 登录过程发生了什么
-
-React 客户端在请求业务接口前调用 JSSDK 获取 auth code，向 `/api/auth/login` 发送 code。Spring Boot 的 `FeishuProjectApi.exchangeCode()` 使用官方 Java SDK 调用用户凭证兑换接口。成功后，`UserTokenStore` 在进程内保存 SDK 返回的用户凭证，并生成一个随机opaque token返回给浏览器。之后拦截器用这个 token 找回用户凭证，再让 SDK 以该用户身份调用 API。
-
-如果登录失败，检查 JSSDK 是否在飞书项目宿主中运行、auth code 是否为空或过期、插件 ID/Secret 是否属于同一个插件、插件是否已经配置登录权限，以及后端是否访问到 SDK 制品仓库和平台接口。
-
-### 4.4 测试描述字段写入
-
-本示例把 `description` 作为字段 key。不同空间配置可能不同，正式操作前要通过官方字段查询能力确认字段 key 和可写权限。先准备一个不会影响真实业务的测试工作项。
-
-接口请求：
+仅在测试空间使用。请求：
 
 ```http
 POST /api/work-items/description
-DEMO-PLUGIN-TOKEN: <登录接口返回的token>
+DEMO-PLUGIN-TOKEN: <opaque token>
 Content-Type: application/json
 ```
 
@@ -214,101 +232,69 @@ Content-Type: application/json
   "projectKey": "测试空间key",
   "workItemTypeKey": "测试工作项类型key",
   "workItemId": 123456,
-  "value": "由插件写入的测试描述，请随后在详情页核对"
+  "value": "用于验证SDK更新的测试文字"
 }
 ```
 
-后端构造 `UpdateWorkItemReq`，把空间 key、工作项类型 key、实例 ID 和字段 key/value 交给 Java SDK，再把当前用户的 userKey/access token 放入 `RequestOptions`。SDK 返回失败时，接口会报错并包含平台 requestId；不要把失败改成成功提示。成功后回到飞书项目详情页确认描述实际发生变化，并查看操作记录。
+成功返回`{"status":"updated"}`后，到飞书项目重新打开该测试事项，确认描述字段确实变化。字段key示例是`description`，真实空间要先确认字段key、字段是否可写、插件权限和用户权限。当前服务端没有完整验证“这个ID是否属于这个空间和类型”的生产级对象授权逻辑，生产环境必须补上。
 
-请求体里的三个标识由浏览器传入，因此当前代码还没有足够的生产级对象授权逻辑。只有在专用测试空间中、由可信开发者调用。生产上线前需要校验目标事项确实处于允许的空间/类型范围，并确认用户对该对象有权操作。
+### E3. 贡献度预览（不读数据、不保存）
 
-## 5. 把React构成接入Lark Project CLI工程
+```http
+POST /api/contributions/preview
+DEMO-PLUGIN-TOKEN: <opaque token>
+Content-Type: application/json
+```
 
-`plugin-client` 目录不是一个可以直接运行的独立 Vite/CRA 项目。它缺少平台 CLI 生成的完整工程入口与构建配置，这是有意的：初始化命令会根据你在开放平台创建的插件和构成写入对应配置。
+```json
+{"completedItems":4,"acceptedHours":18,"qualityScore":5}
+```
 
-### 5.1 创建CLI工程
+公式写在`PluginController`：`完成事项数×1.0 + 已验收工时×0.1 + 质量分×0.2`。这些数字来自请求体，公式只是演示如何把计算放后端，不应作为真实绩效规则。
 
-1. 在开放平台的插件功能页复制当前插件生成的初始化命令。
-2. 确认本机已安装官方 `@lark-project/cli`，并用 `lpm --version` 检查命令可用。
-3. 在一个新目录执行后台提供的命令，按提示输入项目名称。
-4. 进入新生成目录，按官方模板说明安装依赖。
-5. 把本示例 `plugin-client/src/api.ts` 和 `plugin-client/src/ContributionPanel/index.tsx` 放进生成工程对应的 `src` 目录。
-6. 确保 `plugin.config.json` 中资源的 `id` 是平台为构成生成的 ResourceId，`entry` 指向 `ContributionPanel/index.tsx`。
-7. 检查前端 `BACKEND_ORIGIN`，替换为实际 HTTPS 后端域名。
+### E4. 工时和审批预览
 
-`plugin.config.example.json` 只展示关键结构。不要简单复制并假设平台会接受占位 Plugin ID。官方示例配置会涉及插件 ID、资源 entry 等内容；任何真实 Secret 是否被 CLI 使用、是否会被打包，必须以当前 CLI 官方说明和构建产物检查结果为准。原则上不能让服务端 Secret 进入浏览器 bundle。
+`POST /api/worklogs/preview`仅校验并回显工时参数；`POST /api/approvals/preview`仅回显动作和审批人。两者不写数据库、不调用飞书项目审批或工时API。真实版本需设计持久化、幂等、审计和审批/修改规则。
 
-### 5.2 本地调试
+## F. 找到代码后应该改哪里
 
-在开放平台开启本地调试，在 CLI 生成的客户端工程根目录运行 `lpm start`。终端显示编译成功和本地服务地址后，打开测试空间里已经配置了构成的工作项详情页。
+| 想修改什么 | 文件 | 修改后怎么验证 |
+|---|---|---|
+| 插件页面标题、输入框和按钮 | `plugin-client/src/ContributionPanel/index.tsx` | `lpm start`后在测试事项打开构成 |
+| 后端域名、登录头、401重试 | `plugin-client/src/api.ts` | 浏览器Network观察login和业务请求 |
+| Plugin ID/Secret读取、SDK版本行为 | `src/main/java/.../service/FeishuProjectApi.java` | Maven构建；有租户时在测试空间联调 |
+| 认证失败/放行哪些路由 | `src/main/java/.../auth/PluginAuthInterceptor.java` | 调接口检查401和有效会话 |
+| CORS来源、请求头和跨域路径 | `src/main/java/.../config/WebConfig.java` | 浏览器观察OPTIONS预检及业务请求 |
+| 更新描述HTTP路径/参数 | `controller/WorkItemController.java`和`dto/UpdateDescriptionRequest.java` | 用测试事项做真实写入并回读 |
+| 预览公式 | `controller/PluginController.java` | 使用登录后请求检查响应；不要当真实指标 |
+| 服务端端口和环境变量 | `src/main/resources/application.yml` | 重启服务并访问health |
 
-成功时应看到：详情页加载“贡献度预览”面板；面板显示当前工作项编号或提示上下文未取得；点击“计算预览”后，请求服务端并展示示例分数。注意示例成员 ID/分数来源仍是演示输入，并未统计真实工作项。
+## G. 出错时按这一张表处理
 
-若看到空白页，按顺序查：CLI 编译错误、ResourceId 与后台是否一致、entry 文件是否导出正确入口、构成是否放入该工作项详情布局、适用工作项类型和端是否匹配、浏览器控制台是否报错。
+| 现象 | 先检查 | 再检查 | 正常信号 |
+|---|---|---|---|
+| `lpm`命令不存在 | 是否安装Node/npm | `lpm --version`和PATH | 输出CLI版本 |
+| CLI编译失败 | 终端第一条错误 | Node与模板依赖 | 显示编译成功 |
+| 详情页没有构成 | 插件是否启用/安装 | 布局、类型、端、ResourceId | 页面出现面板 |
+| JSSDK undefined | 是否在宿主内运行 | CLI入口是否正确 | `getContext()`返回上下文 |
+| 登录失败 | auth code请求是否成功 | Plugin ID/Secret及认证权限 | `/api/auth/login`返回token |
+| 业务接口401 | 请求是否带`DEMO-PLUGIN-TOKEN` | 服务端是否重启/多实例 | 拦截器取得有效UserPluginToken |
+| 浏览器报CORS | OPTIONS Origin/请求头 | Spring白名单及网关响应头 | 预检通过后业务请求发出 |
+| OpenAPI无权限 | 插件授权空间和接口权限 | 用户自身权限、type/item key | SDK业务响应成功且有requestId |
+| 返回成功但页面未变 | 回读测试事项 | 字段key和页面缓存 | 平台详情值与请求一致 |
 
-若面板能显示但登录失败，检查浏览器是否真的在飞书项目页面中运行、JSSDK 是否注入、登录接口能否访问、后端 Origin 配置和 HTTPS 证书是否正确。
+## H. 当前能力边界
 
-## 6. 上传产物和发布插件
+- 有真实SDK调用：auth code兑换UserPluginToken、更新描述字段。
+- 有本地可运行接口：health、贡献度预览、工时预览、审批预览。
+- 没有数据库：工时/审批/贡献度结果不持久化。
+- 没有事件回调：不能订阅或拦截工作项事件。
+- 会话存内存：服务重启失效；多副本部署会出现随机401。
+- 没有普通用户对象权限校验：更新接口只适合受控测试环境。
+- CLI工程需由开放平台初始化：当前仓库只提供构成源码，不直接包含某个租户的Plugin ID和ResourceId。
 
-本地 `lpm start` 是开发态调试，不会让团队成员自动看到插件。调试完成后：
+## 官方文档
 
-1. 在运行 CLI 的终端按 `Ctrl+C` 结束本地服务。
-2. 在 CLI 工程目录运行 `lpm release` 上传客户端构建产物。
-3. 确认 CLI 明确报告上传成功，并记下产物版本号。
-4. 在开放平台插件管理中创建插件发布版本，填写版本说明并选择刚才的产物。
-5. 选择企业内使用或市场发布范围。市场发布可能需要额外审批。
-6. 按平台流程申请发布，等待状态变为可用。
-7. 空间管理员到目标空间的插件管理中搜索并安装插件。
-8. 在目标工作项类型的详情页布局中把构成放进去。
-9. 用普通成员账号打开工作项，完成登录、预览和测试字段写入的验收。
-
-上传产物、发布插件、空间安装、详情布局添加是四个不同动作。完成其中一步，不代表其他步骤自动完成。
-
-## 7. 常见问题怎么定位
-
-### Maven报无法解析飞书 SDK
-
-确认 JDK/Maven 版本和网络；检查 `pom.xml` 中仓库 URL 是否可访问；公司网络可能需要 Maven 代理。保留完整错误中的仓库 ID 和 artifact 坐标，不要先随意降级 SDK。
-
-### 服务端能启动但访问登录时报未配置凭证
-
-环境变量必须在启动 Java 进程的同一个终端设置。设置后重启服务；在启动日志里不要打印 Secret。检查变量名必须精确为 `FEISHU_PROJECT_PLUGIN_ID` 和 `FEISHU_PROJECT_PLUGIN_SECRET`。
-
-### 后端接口返回401
-
-除了 `/api/health` 和 `/api/auth/login`，其他路径需要 `DEMO-PLUGIN-TOKEN`。先确认登录返回 token，再确认客户端拦截器将其带到后端。示例 token 存在 JVM 内存中，服务重启后会失效。
-
-### 浏览器报跨域
-
-用浏览器开发者工具查看实际 Origin 和 OPTIONS 预检请求。把正确 Origin 放进 `FEISHU_PROJECT_ALLOWED_ORIGINS`，确认允许头包含 `DEMO-PLUGIN-TOKEN`。CORS 不是认证，不要通过开放所有来源绕过 401。
-
-### SDK提示无权限或对象不存在
-
-核实测试空间已经授权给插件；确认用户自身有操作权限；确认 projectKey、workItemTypeKey、workItemId 是同一事项的标识；检查字段 key 是否有效。使用 SDK response 的错误码和 requestId 查询问题。
-
-### 更新接口返回成功，但详情页面没变化
-
-重新读取测试工作项描述字段，确认服务端实际写入；检查是否更新正确的字段 key；页面可能缓存了旧详情，需要刷新。若平台回读值没变，则以 SDK 业务响应和 requestId 为准继续排查。
-
-### 多个服务端实例随机401
-
-当前 `UserTokenStore` 是单进程内存 Map。登录请求和业务请求落在不同实例会找不到 session。开发联调先运行一个实例；生产必须使用共享 TTL token store，或采用经评审的会话机制。
-
-## 8. 哪些代码仍是演示，不要误用
-
-- 贡献度分数的三个输入由客户端传来，公式只用于示范响应形态；没有读取真实工作项或数据库。
-- 工时接口不写数据库，也不调用平台工时 API。
-- 审批接口不创建真实审批或推动工作流。
-- SDK会话 token 暂存内存，不能用于多实例生产。
-- 工作项更新端点没有完整校验用户与目标事项的业务关系，只能在专用测试事项联调。
-- 客户端需要先由平台 CLI 生成完整工程，单独 `npm install` 当前 `plugin-client` 目录并不能得到可运行插件。
-
-代码中实际完成的真实平台调用只有：通过授权码换取用户插件凭证，以及通过 SDK 更新工作项描述字段。运行健康检查不能证明这两项在你的租户已经授权成功。
-
-## 9. 接下来如何扩展
-
-要把工时做成可用功能，先选定正式数据库和工时制度，再从登录会话取用户身份，建立工时记录表、幂等键和审计记录；之后才实现保存和汇总。
-
-要把审批做成可用功能，先确认原生工作流是否够用。若需自建审批，增加持久化状态机、审批节点、并发控制、撤回/驳回和失败补偿，不要只在前端显示“提交成功”。
-
-要把贡献度做成可用功能，先与业务方确认指标字典、数据来源、去重规则、公式版本、可见范围和争议流程。将结果先作为可解释的团队复盘数据，不要未经制度确认用于个人绩效决策。
+- [关键术语与第一次操作](../../docs/00-关键术语与第一次操作.md)
+- [服务器、域名、CORS和事件回调](../../docs/服务器域名与事件回调配置.md)
+- [飞书项目开发并发布第一个插件](https://project.feishu.cn/b/helpcenter/1p8d7djs/nh4exbsn)
