@@ -1,0 +1,6 @@
+server:
+  port: ${PORT:8080}
+feishu-project:
+  plugin-id: ${FEISHU_PROJECT_PLUGIN_ID:}
+  plugin-secret: ${FEISHU_PROJECT_PLUGIN_SECRET:}
+  allowed-origins: ${FEISHU_PROJECT_ALLOWED_ORIGINS:https://project.feishu.cn}

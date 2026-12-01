@@ -1,0 +1,17 @@
+{
+  "name": "feishu-project-plugin-client",
+  "private": true,
+  "version": "0.1.0",
+  "dependencies": {
+    "@lark-project/js-sdk": "^2.0.5",
+    "@lark-project/ui-kit-plugin": "^0.3.0",
+    "@douyinfe/semi-ui": "^2.78.0",
+    "axios": "^1.8.4",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0"
+  }
+}

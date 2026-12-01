@@ -1,0 +1,11 @@
+{
+  "siteDomain": "https://project.feishu.cn",
+  "pluginId": "REPLACE_WITH_PLATFORM_PLUGIN_ID",
+  "pluginSecret": "INJECT_LOCALLY_ONLY_DO_NOT_COMMIT_OR_BUNDLE",
+  "resources": [
+    {
+      "id": "REPLACE_WITH_PLATFORM_RESOURCE_ID",
+      "entry": "./src/ContributionPanel/index.tsx"
+    }
+  ]
+}
