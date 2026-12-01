@@ -4,4 +4,5 @@ examples/feishu-project-plugin/plugin-client/node_modules/
 examples/feishu-project-plugin/plugin-client/dist/
 examples/feishu-project-plugin/plugin-client/build/
 examples/feishu-project-plugin/target/
+examples/feishu-project-plugin/data/
 .DS_Store

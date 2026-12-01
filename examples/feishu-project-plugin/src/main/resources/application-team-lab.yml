@@ -1,0 +1,16 @@
+server:
+  address: 127.0.0.1
+spring:
+  datasource:
+    url: ${TEAM_DB_URL:jdbc:h2:file:./data/team-lab}
+    username: ${TEAM_DB_USER:sa}
+    password: ${TEAM_DB_PASSWORD:}
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:team-schema.sql
+team:
+  enabled: true
+  project-key: local-demo
+  type-key: story
+  item-id: 101

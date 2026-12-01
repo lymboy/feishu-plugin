@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    url: ${TEAM_DB_URL:jdbc:h2:file:./data/team-pilot}
+    username: ${TEAM_DB_USER:sa}
+    password: ${TEAM_DB_PASSWORD:}
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:team-schema.sql
+team:
+  enabled: true
+  project-key: ${TEAM_PROJECT_KEY:}
+  type-key: ${TEAM_TYPE_KEY:}
+  item-id: ${TEAM_ITEM_ID:0}
+  members: ${TEAM_MEMBER_KEYS:}
+  reviewers: ${TEAM_REVIEWER_KEYS:}

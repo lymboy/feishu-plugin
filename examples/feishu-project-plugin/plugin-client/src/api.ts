@@ -1,5 +1,16 @@
 import axios from 'axios';
 
+// 这两个构成只依赖宿主注入的这几项能力。CLI 模板已有官方全局声明时，保留模板定义即可。
+declare global {
+  interface Window {
+    JSSDK: {
+      utils: { getAuthCode(): Promise<{ code?: string }> };
+      control: { getContext(): Promise<{ workItemId?: string | number }> };
+      shared: { setSharedModules(modules: Record<string, unknown>): Promise<void> };
+    };
+  }
+}
+
 // 自定义标记：只用于本项目的Axios请求重试，避免401后无限重试。
 declare module 'axios' {
   export interface InternalAxiosRequestConfig<D = any> { _retried?: boolean; }
@@ -11,7 +22,7 @@ const BACKEND_ORIGIN = 'https://YOUR_PLUGIN_BACKEND_HOST';
 
 // api实例专门发“需要登录”的业务请求。
 // /api/auth/login会使用原生axios发送，避免业务拦截器再次触发登录造成递归。
-const api = axios.create({ baseURL: BACKEND_ORIGIN });
+const api = axios.create({ baseURL: BACKEND_ORIGIN, timeout: 10000 });
 
 // 当前页面内存中的后端会话token。
 // 页面刷新后变量清空，会重新获取auth code并登录；这不是飞书项目的SDK token。
@@ -38,7 +49,9 @@ async function login(): Promise<string> {
 
       // 用普通axios调用公开的登录路由。
       // 如果这里改成api.post，api的请求拦截器会再次调用login，导致递归。
-      const response = await axios.post(`${BACKEND_ORIGIN}/api/auth/login`, { code: auth.code });
+      const response = await axios.post<{ token: string }>(
+        `${BACKEND_ORIGIN}/api/auth/login`, { code: auth.code }, { timeout: 10000 },
+      );
 
       // 这是我们自己的会话token，不是平台UserPluginToken。
       pluginToken = response.data.token;

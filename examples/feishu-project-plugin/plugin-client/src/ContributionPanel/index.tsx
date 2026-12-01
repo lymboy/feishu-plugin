@@ -1,4 +1,5 @@
 import React from 'react';
+import ReactDOMShared from 'react-dom';
 import ReactDOM from 'react-dom/client';
 import { Button, InputNumber, Typography } from '@douyinfe/semi-ui';
 import api from '../api';
@@ -9,7 +10,7 @@ import api from '../api';
  */
 export default async function main() {
   // 将React实例交给飞书项目插件宿主，满足插件UI Kit的共享模块要求。
-  await window.JSSDK.shared.setSharedModules({ React });
+  await window.JSSDK.shared.setSharedModules({ React, ReactDOM: ReactDOMShared });
 
   // 从飞书项目取得当前详情页上下文。这里只取工作项ID用于展示，
   // 不能把客户端传入的ID当成已授权；服务端写接口仍需要做对象权限检查。
@@ -19,7 +20,7 @@ export default async function main() {
   // 合并代码前先与该插件当前生成的模板入口对照。
   const host = document.createElement('div');
   document.body.appendChild(host);
-  ReactDOM.createRoot(host).render(<ContributionPanel workItemId={context.workItemId} />);
+  ReactDOM.createRoot(host).render(<ContributionPanel workItemId={context.workItemId?.toString()} />);
 }
 
 /**
@@ -90,11 +91,4 @@ function ContributionPanel({ workItemId }: { workItemId?: string }) {
       </div>
     </section>
   );
-}
-
-// CLI/JSSDK在运行时注入JSSDK对象；TypeScript默认不知道window上有此属性，
-// 因此在全局类型中声明。这里使用any是为了配合官方SDK宿主注入，
-// 正式工程建议换成当前@lark-project/js-sdk提供的精确类型。
-declare global {
-  interface Window { JSSDK: any }
 }

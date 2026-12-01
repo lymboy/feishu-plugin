@@ -60,7 +60,7 @@ public class FeishuProjectApi {
 
     /**
      * 以当前登录用户身份更新工作项描述字段。
-     * 本示例仅用于测试空间演示；生产服务还需验证用户对project/type/item的访问权。
+     * 调用者在进入此方法前须验证对象范围。受控演示的限制在 WorkItemController。
      */
     public void updateDescription(String projectKey, String typeKey, Long workItemId, String value,
                                   UserPluginToken userToken) throws Exception {

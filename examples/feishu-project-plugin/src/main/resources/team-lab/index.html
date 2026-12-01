@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>飞书项目插件 · 本机工时练习</title>
+  <style>
+    body { font: 16px/1.6 system-ui, sans-serif; color: #17233c; background: #f5f7fb; margin: 0 }
+    main { max-width: 860px; padding: 24px; margin: auto; background: white; min-height: 100vh }
+  </style>
+</head>
+<body>
+<main>
+  <h1>工时、审批与贡献度</h1>
+  <p>本机练习使用独立数据库。先以填报人登记并提交工时，再切换为审核人。</p>
+  <label>本机练习身份
+    <select id="role">
+      <option value="member">填报人</option>
+      <option value="reviewer">审核人</option>
+    </select>
+  </label>
+  <div id="board"></div>
+</main>
+<script type="module">
+  import { mountTeamBoard } from '/lab/team-board.js';
+
+  const role = document.querySelector('#role');
+  const board = document.querySelector('#board');
+  let dispose;
+  function showBoard() {
+    dispose?.();
+    const activeRole = role.value;
+    dispose = mountTeamBoard(board, async (path, body) => {
+      const headers = { 'X-Lab-Role': activeRole };
+      const options = { headers };
+      if (body !== undefined) {
+        headers['Content-Type'] = 'application/json';
+        options.method = 'POST';
+        options.body = JSON.stringify(body);
+      }
+      const response = await fetch(path, options);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || `请求失败（HTTP ${response.status}）`);
+      return data;
+    });
+  }
+
+  role.addEventListener('change', showBoard);
+  showBoard();
+</script>
+</body>
+</html>

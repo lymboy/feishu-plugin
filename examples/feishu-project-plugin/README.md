@@ -2,6 +2,35 @@
 
 这份手册只围绕仓库里的代码讲操作。按顺序做，不要先跳去发布。第一次建议只完成“后端启动”和“页面显示”；真实写入会修改工作项，必须留到测试空间验证。
 
+## 零凭证运行工时、审批和贡献度
+
+在仓库根目录运行：
+
+```bash
+cd examples/feishu-project-plugin
+mvn -DskipTests package
+java -jar target/feishu-project-plugin-0.1.0.jar --spring.profiles.active=team-lab
+```
+
+打开 `http://127.0.0.1:8080/lab`。填报人登记、提交 90 分钟后，切换审核人批准，在空库里应看到 90 分钟和 1.15 分。再驳回另一条，核对结果没有增加。用相同目录和配置重启后还能读到原记录。完整点击步骤见[从需求到上线的完整练习](../../docs/从需求到上线的完整练习.md)。
+
+| 使用方式 | 启动配置 | 操作入口 | 数据存储 |
+|---|---|---|---|
+| 本机学习业务和代码 | `team-lab` | `127.0.0.1:8080/lab` | H2 文件数据库 `data/team-lab.mv.db` |
+| 租户单事项试点 | `team-pilot` | 飞书项目详情构成 | H2 文件数据库，使用部署目录持久卷 |
+| 学习 SDK 登录、预览与受控写描述 | 默认启动 | 飞书项目预览构成和接口 | 会话在内存，描述由飞书项目保存 |
+
+本机页面和试点构成共用 `team-board.js`。真实租户的变量、代码复制命令和验收见[租户试点手册](../../docs/租户试点与发布验收.md)。下面 A–H 继续讲 SDK 登录和预览构成。
+
+| 复用目标 | 从哪个文件开始 |
+|---|---|
+| 对接自己的前端并了解请求字段 | [TeamController.java](src/main/java/com/example/feishuproject/team/TeamController.java) |
+| 改审批状态、时间、重复提交或计算公式 | [TeamWorkflow.java](src/main/java/com/example/feishuproject/team/TeamWorkflow.java) |
+| 扩展试点角色和事项范围 | [TeamAccess.java](src/main/java/com/example/feishuproject/team/TeamAccess.java) |
+| 搬迁数据库或加审计字段 | [team-schema.sql](src/main/resources/team-schema.sql) |
+| 改录入与审核界面 | [team-board.js](src/main/resources/team-lab/team-board.js) |
+| 了解飞书详情页如何加载共享界面 | [TeamPanel/index.ts](plugin-client/src/TeamPanel/index.ts) |
+
 ## 你最终会得到什么
 
 本示例由三个部分组成：
@@ -17,7 +46,7 @@
 1. 接收客户端auth code，兑换当前用户的UserPluginToken。
 2. 用该用户身份调用OpenAPI更新工作项描述。
 
-贡献度、工时、审批接口目前只做预览，不读取/保存真实业务数据。React前端需由Lark Project CLI在你的插件后台初始化完整工程后再接入，本仓库的`plugin-client`不是可独立运行的Vite/CRA项目。
+原有 `/preview` 接口用于学习参数与认证。持久化业务走 `/api/team`。租户构成需由 Lark Project CLI 生成完整工程后再接入，独立运行界面请使用上面的 `/lab`。
 
 ### 名词先对齐
 
@@ -219,7 +248,7 @@ DEMO-PLUGIN-TOKEN: <登录响应中的token>
 
 ### E2. 更新工作项描述（会真实写入平台）
 
-仅在测试空间使用。请求：
+仅在测试空间使用。服务端默认拒绝写入。先从专用事项取得真实三元组，将 `FEISHU_PROJECT_TEST_WRITE_PROJECT`、`FEISHU_PROJECT_TEST_WRITE_TYPE`、`FEISHU_PROJECT_TEST_WRITE_ITEM_ID` 设置为对应值，再重启后端。请求：
 
 ```http
 POST /api/work-items/description
@@ -236,7 +265,7 @@ Content-Type: application/json
 }
 ```
 
-成功返回`{"status":"updated"}`后，到飞书项目重新打开该测试事项，确认描述字段确实变化。字段key示例是`description`，真实空间要先确认字段key、字段是否可写、插件权限和用户权限。当前服务端没有完整验证“这个ID是否属于这个空间和类型”的生产级对象授权逻辑，生产环境必须补上。
+成功返回`{"status":"updated"}`后，到飞书项目重新打开该测试事项，确认描述字段确实变化。字段key示例是`description`，真实空间要先确认字段key、字段是否可写、插件权限和用户权限。此入口由配置锁定一条测试事项，并以当前平台用户的凭证调用。扩展到更多事项前需补实时对象权限和对象归属校验。
 
 ### E3. 贡献度预览（不读数据、不保存）
 
@@ -254,7 +283,7 @@ Content-Type: application/json
 
 ### E4. 工时和审批预览
 
-`POST /api/worklogs/preview`仅校验并回显工时参数；`POST /api/approvals/preview`仅回显动作和审批人。两者不写数据库、不调用飞书项目审批或工时API。真实版本需设计持久化、幂等、审计和审批/修改规则。
+`POST /api/worklogs/preview`仅校验并回显工时参数；`POST /api/approvals/preview`仅回显动作和审批人。这两个预览接口只用于说明请求模型。真实持久化、审批和统计使用 `/api/team`，不会创建飞书原生审批或工时记录。
 
 ## F. 找到代码后应该改哪里
 
@@ -287,10 +316,10 @@ Content-Type: application/json
 
 - 有真实SDK调用：auth code兑换UserPluginToken、更新描述字段。
 - 有本地可运行接口：health、贡献度预览、工时预览、审批预览。
-- 没有数据库：工时/审批/贡献度结果不持久化。
+- 团队流程使用真实 H2 文件数据库。原有预览请求是独立的教学入口。
 - 没有事件回调：不能订阅或拦截工作项事件。
 - 会话存内存：服务重启失效；多副本部署会出现随机401。
-- 没有普通用户对象权限校验：更新接口只适合受控测试环境。
+- 工作项描述写入只允许指定测试事项。团队流程按固定事项和人员名单授权，多空间使用前需要扩展。
 - CLI工程需由开放平台初始化：当前仓库只提供构成源码，不直接包含某个租户的Plugin ID和ResourceId。
 
 ## 官方文档
